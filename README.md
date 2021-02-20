@@ -15,6 +15,7 @@ Requirements
 ------------
 
 Python 3.6
+
 Pytorch 1.6
 
 LSTM Based Tagger

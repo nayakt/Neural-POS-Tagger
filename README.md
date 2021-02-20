@@ -14,8 +14,8 @@ Dataset is extracted from penn tree bank files
 Requirements
 ------------
 
-Python 3.5
-Pytorch 0.2
+Python 3.6
+Pytorch 1.6
 
 LSTM Based Tagger
 -----------------

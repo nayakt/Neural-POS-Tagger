@@ -136,7 +136,7 @@ def get_feat(word):
     return 5
 
 
-def get_featute_vec(words, max_len):
+def get_feature_vec(words, max_len):
     feat_seq = list()
     for word in words:
         feat_seq.append(get_feat(word))
@@ -175,7 +175,7 @@ def write_pred_file(preds, data, file_name):
 
 def shuffle_data(data):
     # return random.shuffle(data)
-    custom_print('shuffling data......')
+    # custom_print('shuffling data......')
     data.sort(key=lambda x: x.Len)
     num_batch = int(len(data) / batch_size)
     rand_idx = random.sample(range(num_batch), num_batch)
@@ -208,9 +208,9 @@ def get_training_input(samples, batch_idx, cur_batch_size, training=False):
            {'labels': np.array(labels_list)}
 
 
-class BaselineModel(nn.Module):
+class POSTagger(nn.Module):
     def __init__(self):
-        super(BaselineModel, self).__init__()
+        super(POSTagger, self).__init__()
         self.drop_rate = 0.0
         self.class_count = len(reverse_pos_map)
         self.input_dim = word_embed_dim + char_embed_dim
@@ -226,9 +226,8 @@ class BaselineModel(nn.Module):
 
         self.lstm = nn.LSTM(self.input_dim, self.hidden_dim, 1, batch_first=True, dropout=self.drop_rate,
                             bidirectional=True)
-        self.linear = nn.Linear(2*self.hidden_dim, self.class_count)
+        self.linear = nn.Linear(2 * self.hidden_dim, self.class_count)
         self.dropout = nn.Dropout(self.drop_rate)
-        self.logsoftmax = nn.LogSoftmax()
 
     def forward(self, words_seq, char_seq, training=False):
         batch_len = words_seq.size()[0]
@@ -253,15 +252,15 @@ class BaselineModel(nn.Module):
         sent_output, hc = self.lstm(sent_input, (h0, c0))
         seq_labels = self.linear(sent_output).view(-1, self.class_count)
         if training:
-            probs = self.logsoftmax(seq_labels)
+            probs = F.log_softmax(seq_labels, dim=-1)
             probs = probs.view(batch_len * seq_len, self.class_count)
         else:
-            probs = F.softmax(seq_labels).view(-1, seq_len, self.class_count)
+            probs = F.softmax(seq_labels, dim=-1).view(-1, seq_len, self.class_count)
         return probs
 
 
 def get_model():
-    return BaselineModel()
+    return POSTagger()
 
 
 def predict(samples, model):
@@ -328,9 +327,9 @@ def torch_train(train_samples, dev_samples, best_model_file):
 
             loss = loss_func(outputs, cur_target)
             loss.backward()
-            torch.nn.utils.clip_grad_norm(model.parameters(), 10.0)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0)
             optimizer.step()
-            train_loss += loss.data[0]
+            train_loss += loss.item()
 
         train_loss /= batch_count
         end_time = datetime.datetime.now()

@@ -254,7 +254,7 @@ def write_pred_file(preds, data, file_name):
 
 def shuffle_data(data):
     # return random.shuffle(data)
-    custom_print('shuffling data......')
+    # custom_print('shuffling data......')
     data.sort(key=lambda x: x.Len)
     num_batch = int(len(data) / batch_size)
     rand_idx = random.sample(range(num_batch), num_batch)
@@ -408,7 +408,6 @@ class BaselineModel(nn.Module):
         self.pref3_embeddings = nn.Embedding(len(pref3_dict), other_embed_dim, padding_idx=0)
 
         self.linear = nn.Linear(self.input_dim, self.class_count)
-        self.logsoftmax = nn.LogSoftmax()
 
     def forward(self, words, words_suf2, words_suf3, words_pref2, words_pref3, words_feat,
                             prev_words, prev_words_suf2, prev_words_suf3, prev_words_pref2, prev_words_pref3,
@@ -468,7 +467,7 @@ class BaselineModel(nn.Module):
                                        prev_prev_pos_embed), -1)
             seq_labels = self.linear(final_feature)
             seq_labels = seq_labels.view(-1, self.class_count)
-            probs = self.logsoftmax(seq_labels)
+            probs = F.log_softmax(seq_labels, dim=-1)
         else:
             prev_pos_embed = torch.unsqueeze(self.pos_embeddings(prev_pos), 1)
             prev_prev_pos_embed = torch.unsqueeze(self.pos_embeddings(prev_prev_pos), 1)
@@ -477,7 +476,7 @@ class BaselineModel(nn.Module):
             cur_x = torch.unsqueeze(x[:, 0, :], 1)
             seq_labels = self.linear(torch.cat((cur_x, prev_pos_embed, prev_prev_pos_embed),
                                                -1)).view(-1, self.class_count)
-            seq_labels = F.softmax(seq_labels)
+            seq_labels = F.softmax(seq_labels, dim=-1)
             cur_tags = torch.max(seq_labels, -1)[1]
             probs = seq_labels.view(-1, 1, self.class_count)
 
@@ -487,7 +486,7 @@ class BaselineModel(nn.Module):
                 cur_x = torch.unsqueeze(x[:, 1, :], 1)
                 seq_labels = self.linear(torch.cat((cur_x, prev_pos_embed, prev_prev_pos_embed),
                                                    -1)).view(-1, self.class_count)
-                seq_labels = F.softmax(seq_labels)
+                seq_labels = F.softmax(seq_labels, dim=-1)
                 cur_tags = torch.max(seq_labels, -1)[1]
                 cur_probs = seq_labels.view(-1, 1, self.class_count)
                 probs = torch.cat((probs, cur_probs), 1)
@@ -499,7 +498,7 @@ class BaselineModel(nn.Module):
                     cur_x = torch.unsqueeze(x[:, j, :], 1)
                     seq_labels = self.linear(torch.cat((cur_x, prev_pos_embed, prev_prev_pos_embed),
                                                        -1)).view(-1, self.class_count)
-                    seq_labels = F.softmax(seq_labels)
+                    seq_labels = F.softmax(seq_labels, dim=-1)
                     cur_tags = torch.max(seq_labels, -1)[1]
                     cur_probs = seq_labels.view(-1, 1, self.class_count)
                     probs = torch.cat((probs, cur_probs), 1)
@@ -811,9 +810,9 @@ def torch_train(train_samples, dev_samples, best_model_file):
 
             loss = loss_func(outputs, cur_target)
             loss.backward()
-            torch.nn.utils.clip_grad_norm(model.parameters(), 10.0)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0)
             optimizer.step()
-            train_loss += loss.data[0]
+            train_loss += loss.item()
 
         train_loss /= batch_count
         end_time = datetime.datetime.now()
